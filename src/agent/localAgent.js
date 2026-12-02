@@ -1043,7 +1043,6 @@ const INTENTS = [
     note: false,
     answer: ({ q }) => {
       const linkedin = `[Open LinkedIn profile ↗](${profile.linkedin})`
-      const github = `[Open GitHub profile ↗](${profile.github})`
       // Professional channels first (DES-002); Facebook and X get their own answer when asked for by name.
       if (/\bfacebook\b/.test(q) && !/\b(meta|mdm|qculous|project)\b/.test(q)) {
         return `Here is ${FIRST}'s Facebook profile; it opens in a new tab.\n\n[Open Facebook profile ↗](${profile.facebook})\n\nFor work enquiries, email or LinkedIn is best.\n\n${email()}\n\n${linkedin}`
@@ -1052,11 +1051,11 @@ const INTENTS = [
         return `Here is ${FIRST}'s X (Twitter) profile; it opens in a new tab.\n\n[Open X profile ↗](${profile.x})\n\nFor work enquiries, email or LinkedIn is best.\n\n${email()}\n\n${linkedin}`
       }
       if (/git\s?hub/.test(q)) {
-        return `Here is ${FIRST}'s GitHub profile; it opens in a new tab.\n\n${github}\n\nThis site's source code is public too: [vinod-profile on GitHub ↗](${profile.source})`
+        return `${FIRST} doesn't list a GitHub profile here. The best ways to reach him are email and LinkedIn.\n\n${email()}\n\n${linkedin}`
       }
       return /linked\s?in/.test(q)
         ? `Here is ${FIRST}'s LinkedIn profile; it opens in a new tab.\n\n${linkedin}\n\nYou can also email him at ${profile.email}.`
-        : `The quickest way to reach ${FIRST} is email, at ${profile.email}. He's also on LinkedIn, GitHub, Facebook and X.\n\n${email()}\n\n${linkedin}\n\n${github}\n\n[Facebook ↗](${profile.facebook}) · [X ↗](${profile.x})`
+        : `The quickest way to reach ${FIRST} is email, at ${profile.email}. He's also on LinkedIn, Facebook and X.\n\n${email()}\n\n${linkedin}\n\n[Facebook ↗](${profile.facebook}) · [X ↗](${profile.x})`
     },
   },
   {

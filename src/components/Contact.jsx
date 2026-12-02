@@ -21,7 +21,6 @@ export default function Contact() {
         <div className="actions">
           <EmailButton label={profile.email} />
           <a className="btn" href={profile.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn<span className="sr-only"> (opens in a new tab)</span></a>
-          <a className="btn" href={profile.github} target="_blank" rel="noopener noreferrer">GitHub<span className="sr-only"> (opens in a new tab)</span></a>
         </div>
       </div>
     </section>

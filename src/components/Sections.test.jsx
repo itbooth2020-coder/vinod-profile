@@ -97,12 +97,13 @@ describe('Blogs (Writing)', () => {
 })
 
 describe('Contact', () => {
-  it('offers email, LinkedIn and GitHub, external links in a new tab', () => {
+  it('offers email and LinkedIn (no GitHub), external links in a new tab', () => {
     render(<Contact />)
     const region = screen.getByRole('region', { name: "Let's connect" })
     expect(within(region).getByRole('button', { name: 'yadav.vinod579@gmail.com' })).toHaveAttribute('aria-expanded', 'false')
     checkNewTab(externalLinks(region))
-    expect(externalLinks(region)).toHaveLength(2)
+    expect(externalLinks(region)).toHaveLength(1)
+    expect(region).not.toHaveTextContent(/github/i)
   })
 
   it('shows no availability while it is hidden', () => {
@@ -112,11 +113,12 @@ describe('Contact', () => {
 })
 
 describe('Footer', () => {
-  it('opens the four profiles in a new tab and links the privacy page in the same tab', () => {
+  it('opens the three profiles (no GitHub) in a new tab and links the privacy page in the same tab', () => {
     render(<Footer />)
     const footer = screen.getByRole('contentinfo')
     checkNewTab(externalLinks(footer))
-    expect(externalLinks(footer)).toHaveLength(4)
+    expect(externalLinks(footer)).toHaveLength(3)
+    expect(footer).not.toHaveTextContent(/github/i)
     const privacy = within(footer).getByRole('link', { name: 'Privacy' })
     expect(privacy).toHaveAttribute('href', '/privacy.html')
     expect(privacy).not.toHaveAttribute('target')

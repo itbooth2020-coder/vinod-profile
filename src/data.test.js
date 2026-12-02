@@ -52,7 +52,9 @@ describe('data.js invariants', () => {
   })
 
   it('links only to https profiles', () => {
-    for (const k of ['linkedin', 'github', 'facebook', 'x']) expect(data.profile[k]).toMatch(/^https:\/\//)
+    expect(data.profile.github).toBeUndefined()
+    expect(data.profile.source).toBeUndefined()
+    for (const k of ['linkedin', 'facebook', 'x']) expect(data.profile[k]).toMatch(/^https:\/\//)
     for (const b of Object.values(data.blogs)) expect(b.url).toMatch(/^https:\/\//)
   })
 })

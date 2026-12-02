@@ -27,8 +27,6 @@ export const profile = {
   linkedin: 'https://www.linkedin.com/in/vinod-pyarelal-yadav-46ba1943',
   facebook: 'https://www.facebook.com/vinodpyarelalyadav/',
   x: 'https://x.com/yadavvinod579',
-  github: 'https://github.com/vinodyadav5799',
-  source: 'https://github.com/itbooth2020-coder/vinod-profile', // this site's source code
   domains: ['Application Security', 'Mobile', 'IoT', 'MDM / EMM', 'AI Agents', 'Enterprise', 'Web'],
   summary:
     'Results-driven Engineering Manager and Technical Program Manager with 14+ years of experience leading cross-functional teams of 20–50 engineers to deliver enterprise-grade mobile, IoT, AI-powered, and web platforms at scale. Currently driving application security vulnerability remediation across approximately 3,000 mobile and web applications for a global bank. Proven track record of improving system performance by 30%+, shipping solutions supporting 30K+ users and devices, and reducing time-to-market through CI/CD automation. Deep expertise in Android/iOS, application security (OWASP, SAST/DAST/SCA), MDM/EMM, prompt engineering, Claude AI agent integration, agentic development, system architecture, and Agile delivery across Banking, Retail, Transit, Healthcare, Agri-Tech, and Enterprise Mobility verticals. Adept at program governance, hiring, mentoring, setting OKRs, managing stakeholder relationships, budget ownership, and aligning engineering roadmaps with business strategy.',

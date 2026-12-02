@@ -35,7 +35,7 @@ describe('Hero', () => {
     render(<HeroWithSwitch />)
     expect(screen.getByRole('button', { name: 'Email' })).toHaveAttribute('aria-expanded', 'false')
     const social = within(screen.getByRole('list', { name: 'Social profiles' })).getAllByRole('link')
-    expect(social.map((a) => a.textContent)).toEqual(['LinkedIn (opens in a new tab)', 'GitHub (opens in a new tab)', 'Facebook (opens in a new tab)', 'X (Twitter, opens in a new tab)'])
+    expect(social.map((a) => a.textContent)).toEqual(['LinkedIn (opens in a new tab)', 'Facebook (opens in a new tab)', 'X (Twitter, opens in a new tab)'])
     for (const a of social) {
       expect(a).toHaveAttribute('target', '_blank')
       expect(a).toHaveAttribute('rel', 'noopener noreferrer')

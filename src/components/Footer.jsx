@@ -10,7 +10,6 @@ export default function Footer() {
     <footer className="footer">
       © {year} {profile.name} · {profile.location} ·{' '}
       <a href={profile.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn<span className="sr-only"> (opens in a new tab)</span></a> ·{' '}
-      <a href={profile.github} target="_blank" rel="noopener noreferrer">GitHub<span className="sr-only"> (opens in a new tab)</span></a> ·{' '}
       <a href={profile.facebook} target="_blank" rel="noopener noreferrer">Facebook<span className="sr-only"> (opens in a new tab)</span></a> ·{' '}
       <a href={profile.x} target="_blank" rel="noopener noreferrer">X<span className="sr-only"> (Twitter, opens in a new tab)</span></a> ·{' '}
       <a href="/privacy.html">Privacy</a>

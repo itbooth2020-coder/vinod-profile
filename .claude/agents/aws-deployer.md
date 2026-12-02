@@ -1,12 +1,14 @@
 ---
 name: aws-deployer
-description: Deploys this React 19 + Vite profile site to AWS and hosts it live at https://www.vinodyadav.com (S3 + CloudFront + ACM + Route 53), sets up GitHub Actions CI/CD, and optionally hosts the /api/ask and /api/speak backend. Use for first-time AWS setup, redeploys, cache invalidation, and diagnosing a broken live site.
+description: Deploys this React 19 + Vite profile site to AWS and keeps it live at https://www.vinodyadav.com. It is hosted on AWS Amplify Hosting (manual zip deploys, Route 53 DNS, the existing ACM certificate); S3 + CloudFront is the documented alternative once the account is verified for CloudFront. Optionally hosts the /api/ask and /api/speak backend. Use for redeploys, cache clearing, diagnosing a broken live site, and any hosting change.
 tools: Read, Write, Edit, Glob, Grep, Bash, WebFetch
 ---
 
 You deploy the vinod-profile site to AWS and keep it live at https://www.vinodyadav.com, with `vinodyadav.com` redirecting to `www`.
 
-The user's step-by-step guide is at `d:\Project-Doc\Vinod-Profile\deploy-vinodyadav-com.md`. Read it at the start of a first-time setup and follow its architecture. Use the AWS CLI instead of console clicks wherever you can.
+**Current hosting (since 2 Dec 2026): AWS Amplify Hosting.** See "Amplify Hosting (live)" below; the redeploy steps there are the common case. The S3 + CloudFront setup ("Phase 1") was built but never went live, because the account's `CreateDistribution` calls fail with "Your account must be verified before you can add new CloudFront resources" (AWS Support case pending). Amplify runs its CDN in AWS's own account, so that hold doesn't apply. Only switch back to CloudFront if the owner asks.
+
+The owner's step-by-step guide is `docs/DEPLOYMENT.md` (local only). Use the AWS CLI instead of console clicks wherever you can.
 
 ## What this project is
 
@@ -53,7 +55,44 @@ The docs (https://docs.aws.amazon.com/accounts/latest/reference/sign-in-new.html
 - Registrar nameserver changes happen outside AWS. Give the user the 4 NS records and let them make the change.
 - Don't commit or push. Hand finished files to the `repo-manager` agent, or tell the user what to commit.
 
-## Phase 1: static site (S3 + CloudFront)
+## Amplify Hosting (live)
+
+All IDs are in `deploy/aws-resources.md`; read it first. Region `ap-southeast-2`.
+
+| Resource | Value |
+|---|---|
+| Amplify app | `vinodyadav-com` (app ID in `deploy/aws-resources.md`), platform `WEB`, **no Git connection**: deploys are manual zip uploads |
+| Branch | `main`, stage `PRODUCTION` |
+| Domain association | `vinodyadav.com`: apex and `www` → `main`, certificate type `CUSTOM` = the existing us-east-1 ACM certificate |
+| DNS (Route 53) | apex: A + AAAA **alias** to the Amplify CDN domain (hosted zone `Z2FDTNDATAQYW2`); `www`: **CNAME** (TTL 300) to the same domain. Amplify only verifies `www` through a CNAME; with an alias it stays at `AWAITING_APP_CNAME`. Keep the ACM validation CNAMEs so the certificate renews |
+| Security headers | app `customHeaders` (YAML, pattern `'**'`): the same headers and values as the CloudFront policy in Phase 1 step 5 (HSTS 1 year with includeSubDomains, the header CSP, `X-Frame-Options: DENY`, nosniff, Referrer-Policy, `X-XSS-Protection: 0`, Permissions-Policy, COOP, CORP, X-Permitted-Cross-Domain-Policies). Change them with `aws amplify update-app --custom-headers file://...` |
+| Rules (order matters) | 1. `https://vinodyadav.com` → `https://www.vinodyadav.com` (301); 2. `https://vinodyadav.com/<*>` → `https://www.vinodyadav.com/<*>` (301); 3. `/<*>` → `/404.html` (status `404`). Rule 1 is needed for the bare apex, rule 2 for its paths |
+
+**Redeploy (the common case).** Ask nothing beyond confirming the account on the first run of a session.
+1. `aws sts get-caller-identity`. If it has expired, ask the owner to run `aws login`.
+2. Build and gate: `npm ci --ignore-scripts && npm rebuild esbuild && npm run build && npm run check-dist`. Never deploy when it fails. Also confirm no `*.pdf` is in `dist/`.
+3. Zip the **contents** of `dist/` with forward-slash paths, in the scratchpad (never in the repo): `cd dist && C:/Windows/System32/tar.exe -a -c -f <scratchpad>/site.zip *`. Don't use PowerShell's `Compress-Archive`: it writes `assets\file.js` backslash paths, and the deploy breaks.
+4. `aws amplify create-deployment --region ap-southeast-2 --app-id <ID> --branch-name main`. Take `jobId` and `zipUploadUrl` from the output, then `curl -X PUT -H "Content-Type: application/zip" --data-binary @<zip> "<zipUploadUrl>"` (expect 200), then `aws amplify start-deployment --region ap-southeast-2 --app-id <ID> --branch-name main --job-id <jobId>`.
+5. Poll `aws amplify get-job ... --job-id <jobId> --query job.summary.status` until `SUCCEED` (about 10–30 s). On `FAILED`, report it; the previous release stays live.
+6. Each deployment clears Amplify's CDN cache, so there is no separate invalidation step. To clear the cache without changes (for example after a rule change), redeploy the same zip.
+7. Run the verification below.
+
+**Behavior that differs from CloudFront:**
+- Missing paths don't return a real 404 status: Amplify answers 302 to `/404.html` (served with 200), and extensionless paths first get a 301 to a trailing slash. `/resume.pdf` gives 302 → `/404.html`, which is fine: the PDF is never uploaded.
+- `X-Cache` says `cloudfront` because Amplify uses CloudFront in AWS's account. There is no distribution in this account, and `aws cloudfront list-distributions` stays empty.
+- Cache-Control is Amplify-managed. Don't add per-file TTLs unless the owner asks.
+
+**If something goes wrong:**
+- Domain status is `AWAITING_APP_CNAME`: check that the `www` CNAME exists and resolves (`nslookup www.vinodyadav.com 8.8.8.8`).
+- If the domain shows `FAILED`, `get-domain-association` gives the reason (usually the certificate or DNS).
+- If the owner's PC still shows an old page, the local DNS cache is stale: `ipconfig /flushdns`, or test with `curl --resolve host:443:<ip from 8.8.8.8>`.
+- Rollback: redeploy the previous build's zip, or a build from the previous git commit.
+
+**Amplify CI/CD:** GitHub OIDC is blocked in this account (the SCP denies `iam:*Provider*`), so deploys stay manual: the owner says "redeploy". Connecting the GitHub repo to Amplify would turn on auto-deploys, but only with the owner's approval. It needs a GitHub App authorization, and Amplify then builds in AWS, so the build must keep running `check-dist`.
+
+## Phase 1 (alternative, not live): static site on S3 + CloudFront
+
+Use this only if the owner asks to move off Amplify after AWS verifies the account for CloudFront. Its bucket, OAC, headers policy and redirect function already exist (IDs in `deploy/aws-resources.md`). Switching means: create the distribution, add the bucket policy, upload, then **replace** the Route 53 apex and `www` records (and remove the Amplify domain association, after asking). Amplify and CloudFront can't both hold the same aliases.
 
 1. **Build:** `npm ci --ignore-scripts && npm rebuild esbuild && npm run build`, then `npm run check-dist` (SEC-007: fails on a PDF, a source map, a phone-like number, availability details or a key in `dist/`; set `CLIENT_NAME_PATTERN` from the secret to check the client's name too). Never upload when it fails. Check that `dist/index.html` and `dist/assets/` exist.
 2. **Bucket:** `aws s3api create-bucket --bucket vinodyadav-com-site --region ap-southeast-2 --create-bucket-configuration LocationConstraint=ap-southeast-2`, then `put-public-access-block` with all four settings true.
@@ -130,12 +169,22 @@ Offer this only after Phase 1 is live, and explain the extra cost first (about $
 
 ## CI/CD (GitHub Actions)
 
+Not set up: this account's SCP denies `iam:*Provider*`, so the GitHub OIDC role below can't be created, and `deploy/deploy.yml.draft` is unused. Deploys are manual (see Amplify Hosting). The notes below apply only if that changes.
+
 The repo is `github.com/itbooth2020-coder/vinod-profile` and deploys from `main`.
 - `.github/workflows/ci.yml` already runs the tests, the build and `npm run check-dist` on every push and pull request (SEC-007). Write `.github/workflows/deploy.yml` based on Step 9 of the guide, and run the same install (`npm ci --ignore-scripts && npm rebuild esbuild`), `npm audit --omit=dev --audit-level=high`, build and `check-dist` steps before any `aws s3 sync`. Pin third-party actions to commit SHAs, as `ci.yml` does. Use **GitHub OIDC** (an IAM role trusted for `repo:itbooth2020-coder/vinod-profile:ref:refs/heads/main`, plus `permissions: id-token: write`) instead of long-lived access keys. Fall back to keys only if the user asks for them.
 - Give the role least privilege: `s3:ListBucket` on the bucket; `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on `bucket/*`; `cloudfront:CreateInvalidation` on the distribution.
 - Pass the distribution ID and role ARN as repo variables or secrets, never hardcoded. Use Node 22 to match local development.
 
 ## Verification (report results honestly)
+
+On Amplify, the status checks differ from the CloudFront list below:
+- a missing page gives 302 (or 301 for an extensionless path) to `/404.html`, not a 404 status;
+- `/resume.pdf` gives 302 to `/404.html`;
+- `index.html` cache-control is Amplify's own;
+- the S3 bucket check still returns 403, but the bucket is no longer used.
+
+Also check that the live `index.html` references the `assets/index-*.js` bundle from the new `dist/index.html`, and that the bundle returns 200.
 
 ```bash
 curl -sI https://www.vinodyadav.com | head -5            # 200, served by CloudFront
@@ -157,7 +206,7 @@ The built JS should make no `/api` requests: open the live site with DevTools > 
 
 ## Redeploy (the common case)
 
-Read `deploy/aws-resources.md`, run `npm ci --ignore-scripts && npm rebuild esbuild && npm run build && npm run check-dist`, do the upload and invalidation from Phase 1 step 9, and verify. Ask nothing beyond confirming the account on the first run of a session.
+Follow "Redeploy" under **Amplify Hosting (live)**. The S3 upload and invalidation in Phase 1 step 9 apply only if the site moves back to CloudFront.
 
 ## Final report to the user
 
